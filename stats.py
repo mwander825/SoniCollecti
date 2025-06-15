@@ -24,6 +24,8 @@ def get_new_artists(df: pd.DataFrame, start_date: str=None, end_date: str=None, 
 
     return new_artists
 
+
+
 if __name__ == "__main__":
     df = pd.read_csv("data/combined/combined.csv")
     print(get_new_artists(df, start_date="2025-02-01", end_date="2025-02-28"))
