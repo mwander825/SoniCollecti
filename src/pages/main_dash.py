@@ -13,37 +13,67 @@ import plotly.graph_objects as go
 import pandas as pd
 from datetime import date
 import calendar
+from PIL import Image
+
+from app.stats import get_new_artists, gen_word_cloud
+
 pd.options.mode.chained_assignment = None
+
 
 # register page in app
 dash.register_page(__name__, path="/",
                    title='SoniCollecti',
                    name='SoniCollecti')
 
-sun = ('rgb(243, 231, 155)',
-'rgb(245, 223, 149)',
-'rgb(246, 214, 144)',
-'rgb(248, 206, 138)',
-'rgb(250, 197, 133)',
-'rgb(249, 186, 130)',
-'rgb(249, 177, 129)',
-'rgb(248, 169, 127)',
-'rgb(248, 160, 126)',
-'rgb(245, 152, 128)',
-'rgb(242, 144, 130)',
-'rgb(238, 134, 132)',
-'rgb(234, 126, 134)',
-'rgb(227, 120, 138)',
-'rgb(220, 114, 141)',
-'rgb(213, 108, 144)',
-'rgb(206, 102, 147)',
-'rgb(192, 98, 151)',
-'rgb(181, 95, 154)',
-'rgb(170, 92, 157)',
-'rgb(158, 89, 160)',
+# sun = ('rgb(243, 231, 155)',
+# 'rgb(245, 223, 149)',
+# 'rgb(246, 214, 144)',
+# 'rgb(248, 206, 138)',
+# 'rgb(250, 197, 133)',
+# 'rgb(249, 186, 130)',
+# 'rgb(249, 177, 129)',
+# 'rgb(248, 169, 127)',
+# 'rgb(248, 160, 126)',
+# 'rgb(245, 152, 128)',
+# 'rgb(242, 144, 130)',
+# 'rgb(238, 134, 132)',
+# 'rgb(234, 126, 134)',
+# 'rgb(227, 120, 138)',
+# 'rgb(220, 114, 141)',
+# 'rgb(213, 108, 144)',
+# 'rgb(206, 102, 147)',
+# 'rgb(192, 98, 151)',
+# 'rgb(181, 95, 154)',
+# 'rgb(170, 92, 157)',
+# 'rgb(158, 89, 160)',
+# 'rgb(141, 87, 161)',
+# 'rgb(125, 86, 163)',
+# 'rgb(104, 84, 164)')
+sun = (
+'rgb(104, 84, 164)',
 'rgb(141, 87, 161)',
-'rgb(125, 86, 163)',
-'rgb(104, 84, 164)')
+'rgb(170, 92, 157)',
+'rgb(192, 98, 151)',
+'rgb(213, 108, 144)',
+'rgb(227, 120, 138)',
+'rgb(238, 134, 132)',
+'rgb(245, 152, 128)',
+'rgb(248, 169, 127)',
+'rgb(249, 186, 130)',
+'rgb(248, 206, 138)',
+'rgb(245, 223, 149)',
+'rgb(243, 231, 155)',
+'rgb(245, 223, 149)',
+'rgb(248, 206, 138)',
+'rgb(249, 186, 130)',
+'rgb(248, 169, 127)',
+'rgb(245, 152, 128)',
+'rgb(238, 134, 132)',
+'rgb(227, 120, 138)',
+'rgb(213, 108, 144)',
+'rgb(192, 98, 151)',
+'rgb(170, 92, 157)',
+'rgb(141, 87, 161)')
 
 class MainDash:
     def __init__(self):
@@ -77,20 +107,25 @@ class MainDash:
         end_date = pd.Timestamp(end_date)
 
         dff = self.df[self.df["time_local"].between(start_date, end_date)]
-        dff_time_sums = dff["hour"].value_counts().reindex(range(0,23), fill_value=0).reset_index().sort_values("hour")
+        dff_time_sums = dff["hour"].value_counts().reindex(range(0,24), fill_value=0).reset_index().sort_values("hour")
 
         fig = go.Figure(data=[go.Pie(values=dff_time_sums['count'],
                                      labels=dff_time_sums['hour'],
-                                     hole=0.2,
                                      direction="clockwise",
                                      sort=False,
                                      showlegend=False,
-                                     marker=dict(colors=sun)
+                                     marker=dict(colors=sun),
+                                     textfont=dict(color='#000000')
                                      )])
-
         fig.update_traces(textinfo='label')
 
         return fig
+
+    def create_new_artists_wc_fig(self, start_date: datetime.date, end_date: datetime.date):
+        new_artists = get_new_artists(self.df, start_date, end_date)
+        wc = gen_word_cloud(new_artists)
+
+        return Image.fromarray(wc.to_array())
 
 # kind of like a dash page reload callback when used with multipage app
 # if you just create a "layout" variable, it doesn't reload
@@ -98,8 +133,9 @@ def layout():
     global main_dash
     main_dash = MainDash()
 
-    listen_duration_fig = main_dash.create_listen_duration_fig(datetime.datetime(1900, 1, 1).date(), datetime.datetime(3000, 1, 1))
-    listen_time_fig = main_dash.create_listen_time_fig(datetime.datetime(1900, 1, 1).date(), datetime.datetime(3000, 1, 1))
+    listen_duration_fig = main_dash.create_listen_duration_fig(datetime.datetime(1900, 1, 1).date(), datetime.datetime(3000, 1, 1).date())
+    listen_time_fig = main_dash.create_listen_time_fig(datetime.datetime(1900, 1, 1).date(), datetime.datetime(3000, 1, 1).date())
+    new_artists_wc_fig = main_dash.create_new_artists_wc_fig(datetime.datetime(2025, 4, 1).date(), datetime.datetime(2025, 4, 30).date())
 
     hlayout = html.Div(children=[
         html.H1(children="Statz"),
@@ -111,7 +147,8 @@ def layout():
         dcc.Graph(id='listen-time',
                   figure=listen_time_fig
         )
-        ])
+        ]),
+        html.Center(html.Img(src=new_artists_wc_fig))
     ])
     return hlayout
 

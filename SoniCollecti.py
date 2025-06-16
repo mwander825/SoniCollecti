@@ -1,7 +1,7 @@
 import pandas as pd
-from pp_cleaning import load_data
-from taptop import top_chart
-from PySide6 import QtCore, QtWidgets, QtGui
+from src.app.pp_cleaning import load_data
+from src.app.taptop import top_chart
+from PySide6 import QtCore, QtWidgets
 import sys
 
 

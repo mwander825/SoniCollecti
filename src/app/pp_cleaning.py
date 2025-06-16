@@ -23,7 +23,7 @@ unc_excl_match = re.compile(r"[！]")
 unc_ell_match = re.compile(r"[…]")
 unc_dash_match = re.compile(r"[–‐—]")
 
-with open("header_settings.json", "r") as file:
+with open("../../header_settings.json", "r") as file:
     header_cols = json.load(file)
 
 def replace_unicode_specials(s: str) -> str:
@@ -116,7 +116,7 @@ def load_data():
     return df.sort_values("time_local")
 
 def write_data(df: pd.DataFrame):
-    combined_path = Path("data/combined")
+    combined_path = Path("../../data/combined")
     if not combined_path.is_dir():
         combined_path.mkdir()
     df.to_csv(combined_path / "combined.csv", index=False)

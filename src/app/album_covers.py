@@ -3,7 +3,7 @@ from typing import Tuple
 from urllib.parse import quote as url_quote
 import pandas as pd
 from jellyfish import levenshtein_distance as ldist
-from helpers import css
+from src.app.helpers import css
 import numpy as np
 from tqdm import tqdm
 from pathlib import Path
@@ -26,14 +26,14 @@ version = "1.0"
 mbz.set_useragent(app, version, contact="mjwander211@gmail.com")
 
 def write_img_from_hdf5(release_id: str, file_name: str) -> None:
-    file_path = Path("data/combined/release_covers.h5")
+    file_path = Path("../../data/combined/release_covers.h5")
     with h5py.File(file_path, 'r') as file:
         idx = np.where(file["mbid"][:] == release_id.encode())[0]
         img_data = file["covers"][idx][0]
-    Image.fromarray(img_data).save(Path("data/images_testing") / f"{file_name}.jpg")
+    Image.fromarray(img_data).save(Path("../../data/images_testing") / f"{file_name}.jpg")
 
 def write_hdf5_cover(release_id: str, cover_bytes: bytes, cover_size: tuple=(500,500)) -> None:
-    file_path = Path("data/combined/release_covers.h5")
+    file_path = Path("../../data/combined/release_covers.h5")
     # entry_dict = {release_id: cover_bytes}
     # MUST RESIZE FOR STANDARDIZATION!
     img_data = np.asarray(Image.open(BytesIO(cover_bytes)).resize(cover_size, Image.LANCZOS))
@@ -134,7 +134,7 @@ def mbz_get_cover(release_id: str, cover_size: int=500) -> bytes:
                          entitytype="release")
 
 def update_db_mbids(df: pd.DataFrame) -> None:
-    file_dir = Path("data/combined")
+    file_dir = Path("../../data/combined")
     if not file_dir.is_dir():
         file_dir.mkdir()
 
@@ -181,7 +181,7 @@ def update_db_mbids(df: pd.DataFrame) -> None:
                                                                         .to_csv(releases_file_path, index=False)
 
 def update_db_covers() -> None:
-    file_dir = Path("data/combined")
+    file_dir = Path("../../data/combined")
     releases_file_path = file_dir / "release_ids.csv"
     if not releases_file_path.is_file():
         return
@@ -206,7 +206,7 @@ def update_db_covers() -> None:
             write_hdf5_cover(mbid, cover_bytes)
             time.sleep(1)
 if __name__ == "__main__":
-    update_db_mbids(pd.read_csv("data/combined/combined.csv"))
+    update_db_mbids(pd.read_csv("../../data/combined/combined.csv"))
     update_db_covers()
 
     # testing specific searches

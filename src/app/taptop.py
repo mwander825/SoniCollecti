@@ -32,8 +32,8 @@ def format_duration(duration: int) -> str:
 
 
 def load_covers(df: pd.DataFrame=None, mbids: Iterable=None) -> Tuple[pd.DataFrame, dict]:
-    file_path = Path("data/combined/release_covers.h5")
-    df_mbid = pd.read_csv("data/combined/release_ids.csv")
+    file_path = Path("../../data/combined/release_covers.h5")
+    df_mbid = pd.read_csv("../../data/combined/release_ids.csv")
     if df is not None:
         # assumedly filtered down a bit
         df_mbid = df_mbid.merge(df, on=['artist', 'album']).loc[:, ["artist", "album", "mbid"]].drop_duplicates()
@@ -103,7 +103,7 @@ def top_chart(df: pd.DataFrame,
     tz = tz.lower()
 
     # default image
-    img_default = Image.open(Path("static/missingno.jpg"))
+    img_default = Image.open(Path("../../static/missingno.jpg"))
 
     # datetime convert
     df[f"time_{tz}"] = pd.to_datetime(df[f"time_{tz}"])
@@ -119,7 +119,7 @@ def top_chart(df: pd.DataFrame,
     # 0.4
     font_size = 40
     # print(font_size)
-    font = ImageFont.truetype("static/NotoSansTC-Regular.ttf", font_size)
+    font = ImageFont.truetype("../../static/NotoSansTC-Regular.ttf", font_size)
     # filter by date end points
     date_start = pd.to_datetime(date_start) if date_start is not None else df[f"time_{tz}"].min()
     date_end = pd.to_datetime(date_end) if date_end is not None else df[f"time_{tz}"].max()
@@ -238,8 +238,8 @@ def top_chart(df: pd.DataFrame,
 
 if __name__ == "__main__":
     # df_mbid, covers_dict = load_covers()
-    df = pd.read_csv("data/combined/combined.csv")
-    top_chart(pd.read_csv("data/combined/combined.csv"),
+    df = pd.read_csv("../../data/combined/combined.csv")
+    top_chart(pd.read_csv("../../data/combined/combined.csv"),
               date_start="2024-12-01",
               date_end="2025-04-30",
               chart_type="artist", grid_size=(6,6))
