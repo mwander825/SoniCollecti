@@ -15,8 +15,9 @@ pd.set_option('display.width', 1000)
 # Inspired by https://www.tapmusic.net/
 
 feat_match = re.compile(r"(?i)(\(feat\..+\))|(\(with.+\))|(\(featuring.+\))")
-image_dir = Path(__file__).parents[0] / "images"
-
+image_dir = Path(__file__).parents[2] / "images"
+data_dir = Path(__file__).parents[2] / "data"
+static_dir = Path(__file__).parents[2] / "static"
 def format_duration(duration: int) -> str:
     # duration in milliseconds
     seconds = duration / 1000
@@ -32,8 +33,8 @@ def format_duration(duration: int) -> str:
 
 
 def load_covers(df: pd.DataFrame=None, mbids: Iterable=None) -> Tuple[pd.DataFrame, dict]:
-    file_path = Path("../../data/combined/release_covers.h5")
-    df_mbid = pd.read_csv("../../data/combined/release_ids.csv")
+    file_path = data_dir / Path("combined/release_covers.h5")
+    df_mbid = pd.read_csv(data_dir / Path("combined/release_ids.csv"))
     if df is not None:
         # assumedly filtered down a bit
         df_mbid = df_mbid.merge(df, on=['artist', 'album']).loc[:, ["artist", "album", "mbid"]].drop_duplicates()
@@ -94,7 +95,9 @@ def top_chart(df: pd.DataFrame,
               chart_type: str="album",
               grid_size: tuple=(3,3),
               art_size: tuple=(500,500),
-              tz="local") -> None:
+              tz: str="local",
+              save: bool=False,
+              show: bool=False) -> Image:
 
     # lower chart_type (just in case...)
     chart_type = chart_type.lower()
@@ -103,7 +106,7 @@ def top_chart(df: pd.DataFrame,
     tz = tz.lower()
 
     # default image
-    img_default = Image.open(Path("../../static/missingno.jpg"))
+    img_default = Image.open(static_dir / "missingno.jpg")
 
     # datetime convert
     df[f"time_{tz}"] = pd.to_datetime(df[f"time_{tz}"])
@@ -119,7 +122,7 @@ def top_chart(df: pd.DataFrame,
     # 0.4
     font_size = 40
     # print(font_size)
-    font = ImageFont.truetype("../../static/NotoSansTC-Regular.ttf", font_size)
+    font = ImageFont.truetype(static_dir / "NotoSansTC-Regular.ttf", font_size)
     # filter by date end points
     date_start = pd.to_datetime(date_start) if date_start is not None else df[f"time_{tz}"].min()
     date_end = pd.to_datetime(date_end) if date_end is not None else df[f"time_{tz}"].max()
@@ -152,7 +155,7 @@ def top_chart(df: pd.DataFrame,
                           .sort_values("count", ascending=False) \
                           .iloc[:num_squares + 1,:] \
                           .merge(df_artist_album_counts, how="left", on="artist")
-        print(df_counts, num_squares)
+        # print(df_counts, num_squares)
     elif chart_type == "track":
         df_counts = df.groupby(["artist", "album", "title"]) \
                         .agg(count=("title", "count"),
@@ -233,8 +236,14 @@ def top_chart(df: pd.DataFrame,
 
     if not image_dir.is_dir():
         image_dir.mkdir()
-    chart_grid.save((image_dir / img_filename).as_posix() + ".jpg")
-    chart_grid.show()
+
+    if save:
+        chart_grid.save((image_dir / img_filename).as_posix() + ".jpg")
+
+    if show:
+        chart_grid.show()
+
+    return chart_grid
 
 if __name__ == "__main__":
     # df_mbid, covers_dict = load_covers()

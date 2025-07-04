@@ -1,6 +1,7 @@
 import warnings
 warnings.simplefilter(action='ignore', category=FutureWarning)
 from pandas.api.types import is_datetime64_any_dtype as is_datetime
+from jellyfish import levenshtein_distance
 from datetime import datetime
 import time
 import pandas as pd
@@ -23,7 +24,7 @@ unc_excl_match = re.compile(r"[！]")
 unc_ell_match = re.compile(r"[…]")
 unc_dash_match = re.compile(r"[–‐—]")
 
-with open("../../header_settings.json", "r") as file:
+with open(Path(__file__).parents[2] / "header_settings.json", "r") as file:
     header_cols = json.load(file)
 
 def replace_unicode_specials(s: str) -> str:
@@ -53,30 +54,30 @@ def time_convert_s(time_series: pd.Series) -> pd.Series:
         return time_series
     return time_series_dt
 
-def standardize_clean(df: pd.DataFrame, header_cols: dict) -> pd.DataFrame:
+def standardize_clean(dff: pd.DataFrame, header_cols: dict) -> pd.DataFrame:
     quoted_fields = ["artist", "title", "album", "album_artist", "genre"]
 
     # rename columns
-    df = df.rename(columns={df.columns[v]: k for k,v in header_cols.items()})
+    dff = dff.rename(columns={dff.columns[v]: k for k,v in header_cols.items()})
 
     # # double quote quoted fields
-    # for col in [qf for qf in quoted_fields if qf in df.columns]:
-    #     df.loc[:, col] = df.loc[:, col].astype(str).apply(lambda s: f'"{s}"')
+    # for col in [qf for qf in quoted_fields if qf in dff.columns]:
+    #     dff.loc[:, col] = dff.loc[:, col].astype(str).apply(lambda s: f'"{s}"')
 
     # unicode specials
-    df["artist"] = df["artist"].apply(replace_unicode_specials)
-    df["title"] = df["title"].apply(replace_unicode_specials)
-    df["album"] = df["album"].apply(replace_unicode_specials)
-    df["album_artist"] = df["album_artist"].apply(replace_unicode_specials)
+    dff["artist"] = dff["artist"].apply(replace_unicode_specials)
+    dff["title"] = dff["title"].apply(replace_unicode_specials)
+    dff["album"] = dff["album"].apply(replace_unicode_specials)
+    dff["album_artist"] = dff["album_artist"].apply(replace_unicode_specials)
 
     # event times
-    df["time_local"] = time_convert_s(df["time_local"])
-    df["time_gmt"] = time_convert_s(df["time_gmt"])
+    dff["time_local"] = time_convert_s(dff["time_local"])
+    dff["time_gmt"] = time_convert_s(dff["time_gmt"])
 
     # duration times
     # convert to milliseconds int
-    if df["duration"].dtype == "O":
-        df["duration"] = df["duration"].apply(lambda t: datetime.strptime(t, "%M:%S.%f")
+    if dff["duration"].dtype == "O":
+        dff["duration"] = dff["duration"].apply(lambda t: datetime.strptime(t, "%M:%S.%f")
                                               if len(d_match.findall(t)) == 1
                                               else datetime.strptime(t, "%H:%M:%S.%f")) \
                                        .apply(lambda dt: int(dt.hour * 60 * 60 * 1e3)
@@ -87,44 +88,60 @@ def standardize_clean(df: pd.DataFrame, header_cols: dict) -> pd.DataFrame:
         # if it's actually in seconds and not milliseconds
         # certain songs (short songs) durations may not be picked up?
         # fill NA with 0 and fix later...
-        df["duration"] = df["duration"].fillna(0).astype(int)
-        if any((df["duration"] < 1000) & (df["duration"] > 0)):
-            df["duration"] = df["duration"] * 1000
+        dff["duration"] = dff["duration"].fillna(0).astype(int)
+        if any((dff["duration"] < 1000) & (dff["duration"] > 0)):
+            dff["duration"] = dff["duration"] * 1000
 
     # year
     # sometimes a date...
     try:
-        df["release_year"] = df["release_year"].apply(lambda y: int(year_match.findall(y)[0]))
+        dff["release_year"] = dff["release_year"].apply(lambda y: int(year_match.findall(y)[0]))
     except KeyError as e:
         pass
         # print(e)
 
-    return df
+    # artist name fix
+    # lowercasing and uppercasing
+    # pandas UNIQUE is sorted...
+    unq_artist = list(dff["artist"].unique())
+    for i, artist_name in enumerate(unq_artist):
+        artist_name_lower = artist_name.lower()
+        for sub_i, sub_artist_name in enumerate(unq_artist):
+            sub_artist_name_lower = sub_artist_name.lower()
+
+            # same without case differences, just revert to the first occurrence
+            if (artist_name != sub_artist_name) and (levenshtein_distance(artist_name_lower, sub_artist_name_lower) == 0):
+                dff.loc[:, "artist"] = dff.loc[:, "artist"].str.replace(sub_artist_name, artist_name)
+                print(artist_name, sub_artist_name)
+                unq_artist.pop(sub_i)
+                unq_artist.pop(i)
+
+    return dff
 
 def load_data():
     start_time = time.time()
     # header_cols based on filenames
-    for idx, db in enumerate(glob.glob("data/*.csv")):
+    for idx, db in enumerate(glob.glob((Path(__file__).parents[2] / "data/*.csv").as_posix())):
         file_path = Path(db)
         file_name = file_path.stem
         if idx == 0:
-            df = standardize_clean(pd.read_csv(file_path), header_cols=header_cols[file_name])
+            dff = standardize_clean(pd.read_csv(file_path), header_cols=header_cols[file_name])
         else:
-            df = pd.concat((df, standardize_clean(pd.read_csv(file_path), header_cols=header_cols[file_name])))
+            dff = pd.concat((dff, standardize_clean(pd.read_csv(file_path), header_cols=header_cols[file_name])))
     end_time = time.time()
     print(f"Data loaded in {round(end_time - start_time, 2)} s")
-    return df.sort_values("time_local")
+    return dff.sort_values("time_local")
 
-def write_data(df: pd.DataFrame):
+def write_data(dff: pd.DataFrame):
     combined_path = Path("../../data/combined")
     if not combined_path.is_dir():
         combined_path.mkdir()
-    df.to_csv(combined_path / "combined.csv", index=False)
+    dff.to_csv(combined_path / "combined.csv", index=False)
     print(f"Combined dataframe written to {combined_path}/combined.csv\n")
 
 if __name__ == "__main__":
-    df = load_data()
-    write_data(df)
-    #df = pd.read_csv("data/foobar2000.csv")
+    dff = load_data()
+    write_data(dff)
+    #dff = pd.read_csv("data/foobar2000.csv")
     # dff = pd.read_csv("data/pano_scrobbler.csv")
-    #new_df = standardize_clean(df, header_cols["foobar2000"])
+    #new_dff = standardize_clean(dff, header_cols["foobar2000"])

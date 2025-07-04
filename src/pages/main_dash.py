@@ -94,12 +94,14 @@ class MainDash:
 
     def create_listen_duration_fig(self, start_date: datetime.date, end_date: datetime.date, freq: str = 'Monthly'):
         if freq == 'Monthly':
-            month_group_sums = self.df.groupby(["month-year", "fom"])["duration"].agg(lambda d: round(sum(d) / 3.6e6, 2)).reset_index().sort_values("fom")
-            fig = px.bar(month_group_sums, x='month-year', y='duration',
+            month_group_sums = self.df.groupby(["month-year", "fom"])["duration"].agg(hours=lambda d: round(sum(d) / 3.6e6, 2), minutes=lambda d: sum(d) // 6e4).reset_index().sort_values("fom")
+            customdata = month_group_sums["hours"].values
+            fig = px.bar(month_group_sums, x='month-year', y='minutes',
                          hover_data={'month-year': False},
-                         labels={"duration": "Listen Time (hours)",
+                         labels={"minutes": "Listen Time (minutes)",
                                  "month-year": "Month-Year"})
 
+            fig.update_traces(customdata=customdata, hovertemplate="minutes: %{y:d}<br>hours: %{customdata:.2f}<extra></extra>")
         return fig
 
     def create_listen_time_fig(self, start_date: datetime.date, end_date: datetime.date):
@@ -117,7 +119,10 @@ class MainDash:
                                      marker=dict(colors=sun),
                                      textfont=dict(color='#000000')
                                      )])
-        fig.update_traces(textinfo='label')
+
+        fig = px.bar_polar(dff_time_sums, r="count", theta=dff_time_sums["hour"] * 15,  color_discrete_sequence=sun)
+
+        # fig.update_traces(textinfo='label')
 
         return fig
 
