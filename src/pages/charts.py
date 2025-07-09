@@ -29,7 +29,7 @@ df["time_gmt"] = pd.to_datetime(df["time_gmt"])
 # dates and times
 df["date"] = df["time_local"].dt.date
 
-chart_options = ["Album", "Artist", "Track"]
+chart_options = ["Artist", "Album", "Track"]
 tz_options = ["Local", "GMT"]
 
 # def load_chart_boxes(self):
@@ -87,33 +87,39 @@ def layout():
 
     page_layout = html.Div(children=[
         html.Div(children=[
-            dcc.DatePickerRange(
+            dcc.Dropdown(options=tz_options, value=tz_options[0], clearable=False, searchable=False, id='tz-drop',style={'width': "80px"}),
+            dcc.Dropdown(options=chart_options, value=chart_options[0], clearable=False, searchable=False, id='ct-drop', style={'width': "80px"}),
+            dcc.Input(id='chart-row-input', value=3, type='number', placeholder="# of rows", style={'width': "80px"}),
+            dcc.Input(id='chart-col-input', value=3, type='number', placeholder="# of cols", style={'width': "80px"}),
+            html.Button('Generate Chart', id='generate-chart-button', n_clicks=0, style={'width': "120px"}),
+        ], style={'display': 'flex', 'width': '100%'}),
+        html.Div(children=[dcc.DatePickerRange(
                 id='chart-date-picker-range',
                 start_date=datetime.datetime(time_now.year, time_now.month, 1),
                 min_date_allowed=df["date"].min(),
                 max_date_allowed=df["date"].max(),
                 end_date=datetime.datetime(time_now.year, time_now.month,
                                            calendar.monthrange(time_now.year, time_now.month)[1])),
-            dcc.Dropdown(options=tz_options, value=tz_options[0], clearable=False, searchable=False, id='tz-drop',style={'width': "80%"}),
-            dcc.Dropdown(options=chart_options, value=chart_options[0], clearable=False, searchable=False, id='ct-drop', style={'width': "80%"}),
-            dcc.Input(id='chart-row-input', value=3, type='number', placeholder="# of rows", style={'width': "80px"}),
-            dcc.Input(id='chart-col-input', value=3, type='number', placeholder="# of cols", style={'width': "80px"}),
-            html.Button('Generate Chart', id='generate-chart-button', n_clicks=0, style={'width': "80%"})
-        ], style={'display': 'flex', 'width': '100%'}),
-        html.Div(children=[]),
-        html.Div(daq.BooleanSwitch(id='save-switch-b',
-                                   on=True,
-                                   label="Save?",
-                                   labelPosition="top",
-                                   # style={'padding': 0,
-                                   #        'margin': 0,
-                                   #        'display': 'block'}
-                                   )),
-        html.Div(children=[html.Img(id='chart-img', src=None, style={'height': '95%', 'width': '95%'})])
+        daq.BooleanSwitch(id='save-switch-b',
+                          on=True,
+                          label="Save?",
+                          labelPosition="top",
+                          persistence=True,
+                          persistence_type='memory',
+                          style={"display": "inline-block"}),], style={'display': 'flex', 'width': '100%'}),
+        html.Div(children=[html.Img(id='chart-img', src=None, style={'display': 'block', 'margin-left': 'auto', 'margin-right': 'auto',
+                                                                     'height': '60vh', 'width': '35%',
+                                                                     'background-size': 'cover'})])
     ])
 
     return page_layout
 
+
+@callback(
+    Output('save-switch-b', 'on'),
+    Input('save-switch-b', 'on'))
+def update_switch_state(on):
+    return on
 
 @callback(
     Output('chart-img', 'src'),
