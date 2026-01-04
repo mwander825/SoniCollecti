@@ -5,7 +5,6 @@ app = Dash(__name__, use_pages=True)
 
 app.layout = html.Div([
     html.H1('Soni Collecti', id='title'),
-
     html.Div(html.A("Bottom", href="#bottom")),
     html.Div(
         [
@@ -16,7 +15,6 @@ app.layout = html.Div([
             )
             for page in dash.page_registry.values()
         ],
-
     ),
     dash.page_container,
     html.Div(html.A("Top", href="#")),

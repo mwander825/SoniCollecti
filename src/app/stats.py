@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 import datetime
 
-def get_new_artists(df: pd.DataFrame, start_date: Union[datetime.date, str] = None, end_date: Union[datetime.date, str] = None, tz="local"):
+def get_new_artists(df: pd.DataFrame, start_date: Union[datetime.date, str] = None, end_date: Union[datetime.date, str] = None, tz="gmt"):
     ts = f"time_{tz}"
     df[ts] = pd.to_datetime(df[ts])
 
@@ -27,7 +27,7 @@ def get_new_artists(df: pd.DataFrame, start_date: Union[datetime.date, str] = No
     return df[(df[ts].between(start_date, end_date)) & (df["artist"].isin(new_artists))]["artist"].value_counts().to_dict()
 
 def gen_word_cloud(word_object: Union[str, list, dict], width: int = 1280, height: int = 600, bg_color: str="white"):
-    if isinstance(word_object, list) or isinstance(word_object, dict):
+    if isinstance(word_object, list) or isinstance(word_object, dict) and len(word_object) > 0:
         wcc = Counter(word_object) if isinstance(word_object, list) else word_object
         wordcloud = WordCloud(width=width, height=height,
                               background_color=bg_color,
@@ -37,7 +37,8 @@ def gen_word_cloud(word_object: Union[str, list, dict], width: int = 1280, heigh
                               background_color=bg_color,
                               font_path=(Path(__file__).parents[2] / "static/NotoSansTC-Regular.ttf").as_posix()).generate(word_object)
     else:
-        raise TypeError("type of word_object must be one of {str, list, dict}")
+        return None
+        # raise TypeError("type of word_object must be one of {str, list, dict}")
     return wordcloud
 
 

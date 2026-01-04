@@ -32,56 +32,6 @@ df["date"] = df["time_local"].dt.date
 chart_options = ["Artist", "Album", "Track"]
 tz_options = ["Local", "GMT"]
 
-# def load_chart_boxes(self):
-#     title_label = QtWidgets.QLabel("Chart Generator")
-#     generate_button = QtWidgets.QPushButton("Generate Chart")
-#     layout_chart_buttons = QtWidgets.QHBoxLayout(self)
-#     layout_chart_buttons.setContentsMargins(0, 0, 0, 0)
-#
-#     chart_type_label = QtWidgets.QLabel("Chart Type")
-#     self.chart_type_combo  = QtWidgets.QComboBox()
-#     self.chart_type_combo.addItems(self.chart_options)
-#
-#     start_label = QtWidgets.QLabel("Start Date")
-#     self.chart_start_entry = QtWidgets.QDateEdit()
-#     self.chart_start_entry.setDate(QtCore.QDate(self.df[f"time_{self.tz_combo.currentText().lower()}"].min()))
-#
-#     end_label = QtWidgets.QLabel("End Date")
-#     self.chart_end_entry = QtWidgets.QDateEdit()
-#     self.chart_end_entry.setDate(QtCore.QDate(self.df[f"time_{self.tz_combo.currentText().lower()}"].max()))
-#
-#     grid_rows_label = QtWidgets.QLabel("# of Rows")
-#     self.grid_rows_entry = QtWidgets.QLineEdit("3")
-#
-#     grid_cols_label = QtWidgets.QLabel("# of Columns")
-#     self.grid_cols_entry = QtWidgets.QLineEdit("3")
-#
-#     # add widget to layout
-#     self.chart_layout.addWidget(title_label, alignment=QtCore.Qt.AlignTop)
-#     layout_chart_buttons.addWidget(generate_button, alignment=QtCore.Qt.AlignTop)
-#     layout_chart_buttons.addWidget(chart_type_label, alignment=QtCore.Qt.AlignTop)
-#     layout_chart_buttons.addWidget(self.chart_type_combo, alignment=QtCore.Qt.AlignTop)
-#
-#     layout_chart_buttons.addWidget(start_label, alignment=QtCore.Qt.AlignTop)
-#     layout_chart_buttons.addWidget(self.chart_start_entry, alignment=QtCore.Qt.AlignTop)
-#     layout_chart_buttons.addWidget(end_label, alignment=QtCore.Qt.AlignTop)
-#     layout_chart_buttons.addWidget(self.chart_end_entry, alignment=QtCore.Qt.AlignTop)
-#     layout_chart_buttons.addWidget(grid_rows_label, alignment=QtCore.Qt.AlignTop)
-#     layout_chart_buttons.addWidget(self.grid_rows_entry, alignment=QtCore.Qt.AlignTop)
-#     layout_chart_buttons.addWidget(grid_cols_label, alignment=QtCore.Qt.AlignTop)
-#     layout_chart_buttons.addWidget(self.grid_cols_entry, alignment=QtCore.Qt.AlignTop)
-#
-#     generate_button.clicked.connect(self.generate_chart)
-#     self.chart_layout.addLayout(layout_chart_buttons)
-#
-#     top_chart(df=self.df,
-#               date_start=pd.to_datetime(self.chart_start_entry.text()),
-#               date_end=pd.to_datetime(self.chart_end_entry.text()),
-#               chart_type=self.chart_type_combo.currentText(),
-#               grid_size=(int(self.grid_rows_entry.text()), int(self.grid_cols_entry.text())),
-#               tz=self.tz_combo.currentText())
-
-
 def layout():
 
 
@@ -95,6 +45,7 @@ def layout():
         ], style={'display': 'flex', 'width': '100%'}),
         html.Div(children=[dcc.DatePickerRange(
                 id='chart-date-picker-range',
+                minimum_nights=0,
                 start_date=datetime.datetime(time_now.year, time_now.month, 1),
                 min_date_allowed=df["date"].min(),
                 max_date_allowed=df["date"].max(),
@@ -107,9 +58,9 @@ def layout():
                           persistence=True,
                           persistence_type='memory',
                           style={"display": "inline-block"}),], style={'display': 'flex', 'width': '100%'}),
-        html.Div(children=[html.Img(id='chart-img', src=None, style={'display': 'block', 'margin-left': 'auto', 'margin-right': 'auto',
+        html.Div(children=[html.Img(id='chart-img', src=None, n_clicks=0, style={'display': 'none', 'margin-left': 'auto', 'margin-right': 'auto',
                                                                      'height': '60vh', 'width': '35%',
-                                                                     'background-size': 'cover'})])
+                                                                     'cursor': ''})])
     ])
 
     return page_layout
@@ -122,7 +73,22 @@ def update_switch_state(on):
     return on
 
 @callback(
+    Output('chart-img', 'style', allow_duplicate=True),
+    Input('chart-img', 'n_clicks'),
+    State('chart-img', 'style'),
+    prevent_initial_call=True)
+def change_image_size(n_clicks, style):
+    if n_clicks % 2:
+        style['width'] = '100%'
+        style['height'] = '100%'
+    else:
+        style['width'] = '35%'
+        style['height'] = '60vh'
+    return style
+
+@callback(
     Output('chart-img', 'src'),
+    Output('chart-img', 'style', allow_duplicate=True),
     Input('generate-chart-button', 'n_clicks'),
     State('chart-date-picker-range', 'start_date'),
     State('chart-date-picker-range', 'end_date'),
@@ -131,8 +97,10 @@ def update_switch_state(on):
     State('chart-col-input', 'value'),
     State('tz-drop', 'value'),
     State('save-switch-b', 'on'),
-    running=[(Output("generate-chart-button", "disabled"), True, False)])
-def generate_chart(n_clicks, start_date, end_date, chart_type, rows, cols, tz, on):
+    State('chart-img', 'style'),
+    running=[(Output("generate-chart-button", "disabled"), True, False)],
+    prevent_initial_call=True)
+def generate_chart(n_clicks, start_date, end_date, chart_type, rows, cols, tz, on, style):
     if n_clicks > 0:
         img = top_chart(df,
                         date_start=start_date,
@@ -141,5 +109,7 @@ def generate_chart(n_clicks, start_date, end_date, chart_type, rows, cols, tz, o
                         grid_size=(int(rows), int(cols)),
                         tz=tz,
                         save=on)
+        style['display'] = 'block'
+        style['cursor'] = 'pointer'
 
-        return img
+        return img, style

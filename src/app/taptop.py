@@ -1,11 +1,9 @@
 from PIL import Image, ImageFont, ImageDraw
-from io import BytesIO
 import numpy as np
 import pandas as pd
 from typing import Tuple, Iterable
 from pathlib import Path
 import re
-import json
 from copy import deepcopy
 import h5py
 pd.set_option('display.max_rows', 500)
@@ -15,9 +13,14 @@ pd.set_option('display.width', 1000)
 # Inspired by https://www.tapmusic.net/
 
 feat_match = re.compile(r"(?i)(\(feat\..+\))|(\(with.+\))|(\(featuring.+\))")
-image_dir = Path(__file__).parents[2] / "images"
-data_dir = Path(__file__).parents[2] / "data"
-static_dir = Path(__file__).parents[2] / "static"
+try:
+    image_dir = Path(__file__).parents[2] / "images"
+    data_dir = Path(__file__).parents[2] / "data"
+    static_dir = Path(__file__).parents[2] / "static"
+except NameError as e:
+    image_dir = Path(".") / "images"
+    data_dir = Path(".") / "data"
+    static_dir = Path(".") / "static"
 def format_duration(duration: int) -> str:
     # duration in milliseconds
     seconds = duration / 1000
@@ -95,7 +98,7 @@ def top_chart(df: pd.DataFrame,
               chart_type: str="album",
               grid_size: tuple=(3,3),
               art_size: tuple=(500,500),
-              tz: str="local",
+              tz: str="gmt",
               save: bool=False,
               show: bool=False) -> Image:
 
@@ -125,7 +128,7 @@ def top_chart(df: pd.DataFrame,
     font = ImageFont.truetype(static_dir / "NotoSansTC-Regular.ttf", font_size)
     # filter by date end points
     date_start = pd.to_datetime(date_start) if date_start is not None else df[f"time_{tz}"].min()
-    date_end = pd.to_datetime(date_end) if date_end is not None else df[f"time_{tz}"].max()
+    date_end = pd.to_datetime(date_end).replace(hour=23, minute=59, second=59) if date_end is not None else df[f"time_{tz}"].max()
     # print(date_start, date_end)
     df = df[df[f"time_{tz}"].between(date_start, date_end)]
 
@@ -247,8 +250,8 @@ def top_chart(df: pd.DataFrame,
 
 if __name__ == "__main__":
     # df_mbid, covers_dict = load_covers()
-    df = pd.read_csv("../../data/combined/combined.csv")
-    top_chart(pd.read_csv("../../data/combined/combined.csv"),
+    df = pd.read_csv(data_dir / "combined/combined.csv")
+    top_chart(pd.read_csv(data_dir / "combined/combined.csv"),
               date_start="2024-12-01",
               date_end="2025-04-30",
               chart_type="artist", grid_size=(6,6))

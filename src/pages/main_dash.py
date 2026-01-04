@@ -84,13 +84,13 @@ class MainDash:
         self.df["time_gmt"] = pd.to_datetime(self.df["time_gmt"])
 
         # dates and times
-        self.df["date"] = self.df["time_local"].dt.date
-        self.df["year-month"] = self.df["time_local"].dt.to_period('M')
+        self.df["date"] = self.df["time_gmt"].dt.date
+        self.df["year-month"] = self.df["time_gmt"].dt.to_period('M')
         self.df["month-year"] = self.df["year-month"].dt.strftime("%b-%Y")
         self.df["fom"] = self.df["month-year"].apply(
             lambda d: datetime.datetime.strptime(d, "%b-%Y").date())
-        self.df["year"] = self.df["time_local"].dt.year
-        self.df["hour"] = self.df["time_local"].dt.hour
+        self.df["year"] = self.df["time_gmt"].dt.year
+        self.df["hour"] = self.df["time_gmt"].dt.hour
 
     def create_listen_duration_fig(self, start_date: datetime.date, end_date: datetime.date, freq: str = 'Monthly'):
         if freq == 'Monthly':
@@ -130,7 +130,7 @@ class MainDash:
         new_artists = get_new_artists(self.df, start_date, end_date)
         wc = gen_word_cloud(new_artists)
 
-        return Image.fromarray(wc.to_array())
+        return Image.fromarray(wc.to_array()) if wc is not None else None
 
 # kind of like a dash page reload callback when used with multipage app
 # if you just create a "layout" variable, it doesn't reload
@@ -138,9 +138,13 @@ def layout():
     global main_dash
     main_dash = MainDash()
 
+    time_now = datetime.datetime.now()
+    month_start = datetime.datetime(time_now.year, time_now.month, 1)
+    month_end = datetime.datetime(time_now.year, time_now.month, calendar.monthrange(time_now.year, time_now.month)[1])
+
     listen_duration_fig = main_dash.create_listen_duration_fig(datetime.datetime(1900, 1, 1).date(), datetime.datetime(3000, 1, 1).date())
     listen_time_fig = main_dash.create_listen_time_fig(datetime.datetime(1900, 1, 1).date(), datetime.datetime(3000, 1, 1).date())
-    new_artists_wc_fig = main_dash.create_new_artists_wc_fig(datetime.datetime(2025, 4, 1).date(), datetime.datetime(2025, 4, 30).date())
+    new_artists_wc_fig = main_dash.create_new_artists_wc_fig(month_start.date(), month_end.date())
 
     hlayout = html.Div(children=[
         html.H1(children="Statz"),
@@ -153,7 +157,7 @@ def layout():
                   figure=listen_time_fig
         )
         ]),
-        html.Center(html.Img(src=new_artists_wc_fig))
+        html.Center(html.Img(src=new_artists_wc_fig)) if new_artists_wc_fig is not None else None
     ])
     return hlayout
 

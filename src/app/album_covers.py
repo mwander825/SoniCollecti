@@ -25,15 +25,24 @@ app = "SoniCollecti"
 version = "1.0"
 mbz.set_useragent(app, version, contact="mjwander211@gmail.com")
 
+try:
+    image_dir = Path(__file__).parents[2] / "images"
+    data_dir = Path(__file__).parents[2] / "data"
+    static_dir = Path(__file__).parents[2] / "static"
+except NameError as e:
+    image_dir = Path(".") / "images"
+    data_dir = Path(".") / "data"
+    static_dir = Path(".") / "static"
+
 def write_img_from_hdf5(release_id: str, file_name: str) -> None:
-    file_path = Path("../../data/combined/release_covers.h5")
+    file_path = Path(data_dir / "combined/release_covers.h5")
     with h5py.File(file_path, 'r') as file:
         idx = np.where(file["mbid"][:] == release_id.encode())[0]
         img_data = file["covers"][idx][0]
-    Image.fromarray(img_data).save(Path("../../data/images_testing") / f"{file_name}.jpg")
+    Image.fromarray(img_data).save(data_dir / "images_testing" / f"{file_name}.jpg")
 
 def write_hdf5_cover(release_id: str, cover_bytes: bytes, cover_size: tuple=(500,500)) -> None:
-    file_path = Path("../../data/combined/release_covers.h5")
+    file_path = Path(data_dir / "combined/release_covers.h5")
     # entry_dict = {release_id: cover_bytes}
     # MUST RESIZE FOR STANDARDIZATION!
     img_data = np.asarray(Image.open(BytesIO(cover_bytes)).resize(cover_size, Image.LANCZOS))
@@ -101,11 +110,14 @@ def itunes_get_cover(result: dict=None, release_id: str=None, cover_size: int=50
 def mbz_get_release(artist: str, album: str) -> Tuple[dict, str]:
     # most confident search result
     # get mbz ID for later
-    releases = mbz.search_releases(limit=100, artist=artist, release=album)["release-list"]
-    if not releases:
-        print(f"Release not found in the Musicbrainz database: {artist} - {album}\n")
+    try:
+        releases = mbz.search_releases(limit=100, artist=artist, release=album)["release-list"]
+        if not releases:
+            print(f"Release not found in the Musicbrainz database: {artist} - {album}\n")
+            return {}, ""
+    except mbz.musicbrainz.NetworkError as e:
+        print(e)
         return {}, ""
-
     # find first one with approved FRONT cover art
     # must match name of album and artist
     sim_thresh = 3
@@ -181,7 +193,7 @@ def update_db_mbids(df: pd.DataFrame) -> None:
                                                                         .to_csv(releases_file_path, index=False)
 
 def update_db_covers() -> None:
-    file_dir = Path("../../data/combined")
+    file_dir = Path(data_dir / "combined")
     releases_file_path = file_dir / "release_ids.csv"
     if not releases_file_path.is_file():
         return
@@ -206,7 +218,7 @@ def update_db_covers() -> None:
             write_hdf5_cover(mbid, cover_bytes)
             time.sleep(1)
 if __name__ == "__main__":
-    update_db_mbids(pd.read_csv("../../data/combined/combined.csv"))
+    update_db_mbids(pd.read_csv(data_dir / "combined/combined.csv"))
     update_db_covers()
 
     # testing specific searches

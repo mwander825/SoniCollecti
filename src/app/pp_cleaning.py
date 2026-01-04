@@ -24,8 +24,15 @@ unc_excl_match = re.compile(r"[！]")
 unc_ell_match = re.compile(r"[…]")
 unc_dash_match = re.compile(r"[–‐—]")
 
-with open(Path(__file__).parents[2] / "header_settings.json", "r") as file:
+try:
+    root_dir = Path(__file__).parents[2]
+except NameError as e:
+    root_dir = Path(".")
+
+data_dir = root_dir / "data"
+with open(root_dir / "header_settings.json", "r") as file:
     header_cols = json.load(file)
+
 
 def replace_unicode_specials(s: str) -> str:
     return unc_dash_match.sub('-',
@@ -71,7 +78,9 @@ def standardize_clean(dff: pd.DataFrame, header_cols: dict) -> pd.DataFrame:
     dff["album_artist"] = dff["album_artist"].apply(replace_unicode_specials)
 
     # event times
-    dff["time_local"] = time_convert_s(dff["time_local"])
+    # FOR NOW OR FOREVER
+    dff["time_local"] = np.nan
+    # dff["time_local"] = time_convert_s(dff["time_local"])
     dff["time_gmt"] = time_convert_s(dff["time_gmt"])
 
     # duration times
@@ -121,19 +130,21 @@ def standardize_clean(dff: pd.DataFrame, header_cols: dict) -> pd.DataFrame:
 def load_data():
     start_time = time.time()
     # header_cols based on filenames
-    for idx, db in enumerate(glob.glob((Path(__file__).parents[2] / "data/*.csv").as_posix())):
+    for idx, db in enumerate(glob.glob((root_dir / "data/*.csv").as_posix())):
         file_path = Path(db)
         file_name = file_path.stem
+        print(file_path)
         if idx == 0:
             dff = standardize_clean(pd.read_csv(file_path), header_cols=header_cols[file_name])
         else:
             dff = pd.concat((dff, standardize_clean(pd.read_csv(file_path), header_cols=header_cols[file_name])))
     end_time = time.time()
     print(f"Data loaded in {round(end_time - start_time, 2)} s")
-    return dff.sort_values("time_local")
+    print(dff.info())
+    return dff.sort_values("time_gmt")
 
 def write_data(dff: pd.DataFrame):
-    combined_path = Path("../../data/combined")
+    combined_path = Path(data_dir / "combined")
     if not combined_path.is_dir():
         combined_path.mkdir()
     dff.to_csv(combined_path / "combined.csv", index=False)
@@ -142,6 +153,6 @@ def write_data(dff: pd.DataFrame):
 if __name__ == "__main__":
     dff = load_data()
     write_data(dff)
-    #dff = pd.read_csv("data/foobar2000.csv")
-    # dff = pd.read_csv("data/pano_scrobbler.csv")
+    # dff = pd.read_csv("data/foobar2000.csv")
+    # dff2 = pd.read_csv("data/pano_scrobbler.csv")
     #new_dff = standardize_clean(dff, header_cols["foobar2000"])
