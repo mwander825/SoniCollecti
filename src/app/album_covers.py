@@ -16,6 +16,8 @@ pd.set_option('display.max_rows', 500)
 pd.set_option('display.max_columns', 20)
 pd.set_option('display.width', 1000)
 
+headers = {'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/86.0.4240.75 Safari/537.36'}
+
 # musicbrainz API calling for album art (maybe durations too?)
 # root_api_url = r"https://musicbrainz.org/ws/2/"
 # https://musicbrainz.org/doc/MusicBrainz_API
@@ -75,7 +77,7 @@ def itunes_get_release(artist: str, album: str) -> Tuple[dict, str]:
     query_url = f"https://itunes.apple.com/search?term={url_quote(search_term)}&entity=album"
 
     # GET search results
-    results = requests.get(query_url).json()['results']
+    results = requests.get(query_url, headers=headers).json()['results']
     if not results:
         print(f"Release not found in the iTunes database: {artist} - {album}\n")
         return {}, ""
@@ -95,14 +97,15 @@ def itunes_get_release(artist: str, album: str) -> Tuple[dict, str]:
 
 def itunes_get_cover(result: dict=None, release_id: str=None, cover_size: int=500) -> bytes:
     if result is not None:
-        return requests.get(result["artworkUrl100"].replace("100x100bb", f"{str(cover_size)}x{str(cover_size)}bb")).content
+        return requests.get(result["artworkUrl100"].replace("100x100bb", f"{str(cover_size)}x{str(cover_size)}bb"), headers=headers).content
     elif release_id is not None:
         try:
             url = f"https://itunes.apple.com/lookup?id={release_id}"
-            result = requests.get(url).json()["results"][0]
+            result = requests.get(url, headers=headers).json()["results"][0]
             resized_url = result["artworkUrl100"].replace("100x100bb", f"{str(cover_size)}x{str(cover_size)}bb")
-            return requests.get(resized_url).content
-        except KeyError or IndexError:
+            return requests.get(resized_url, headers=headers).content
+        except Exception as e:
+            print(e)
             return b""
     else:
         return b""
@@ -115,7 +118,7 @@ def mbz_get_release(artist: str, album: str) -> Tuple[dict, str]:
         if not releases:
             print(f"Release not found in the Musicbrainz database: {artist} - {album}\n")
             return {}, ""
-    except mbz.musicbrainz.NetworkError as e:
+    except Exception as e:
         print(e)
         return {}, ""
     # find first one with approved FRONT cover art
@@ -133,18 +136,20 @@ def mbz_get_release(artist: str, album: str) -> Tuple[dict, str]:
                 image_list = mbz.get_image_list(release_id)["images"]
                 if any([img["front"] for img in image_list]):
                     return release, release_id
-            except mbz.musicbrainz.ResponseError:
+            except Exception as e:
                 continue
     print(f"Release not found in the Musicbrainz database: {artist} - {album}\n")
     return {}, ""
 
 def mbz_get_cover(release_id: str, cover_size: int=500) -> bytes:
     # cover_size == 250, 500, or 1200
-    return mbz.get_image(mbid=release_id,
-                         coverid="front",
-                         size=str(cover_size),
-                         entitytype="release")
-
+    try:
+        return mbz.get_image(mbid=release_id,
+                             coverid="front",
+                             size=str(cover_size),
+                             entitytype="release")
+    except Exception as e:
+        print(e)
 def update_db_mbids(df: pd.DataFrame) -> None:
     file_dir = Path("../../data/combined")
     if not file_dir.is_dir():
@@ -182,7 +187,7 @@ def update_db_mbids(df: pd.DataFrame) -> None:
                 # iTunes
                 release, release_id = itunes_get_release(row.iloc[0], row.iloc[1])
                 df_releases_tbl.iloc[idx, list(df_releases_tbl.columns).index("mbid")] = "i_" + release_id if release_id else np.nan
-            time.sleep(1)
+            time.sleep(3)
         # concat with those to-be-logged
         # write mbids.csv
         pd.concat((df_releases_logged.loc[:, ["artist", "album", "mbid"]],
@@ -211,12 +216,17 @@ def update_db_covers() -> None:
     #print(covers_tbdl)
     if covers_tbdl:
         for mbid in tqdm(covers_tbdl, total=len(covers_tbdl)):
+            print(mbid)
             if mbid[:2] == "m_":
                 cover_bytes = mbz_get_cover(mbid[2:])
             elif mbid[:2] == "i_":
                 cover_bytes = itunes_get_cover(release_id=mbid[2:])
-            write_hdf5_cover(mbid, cover_bytes)
-            time.sleep(1)
+            try:
+                write_hdf5_cover(mbid, cover_bytes)
+            except Exception as e:
+                print(e)
+            print(f"Wrote {mbid}")
+            time.sleep(6)
 if __name__ == "__main__":
     update_db_mbids(pd.read_csv(data_dir / "combined/combined.csv"))
     update_db_covers()

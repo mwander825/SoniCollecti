@@ -104,27 +104,27 @@ class MainDash:
             fig.update_traces(customdata=customdata, hovertemplate="minutes: %{y:d}<br>hours: %{customdata:.2f}<extra></extra>")
         return fig
 
-    def create_listen_time_fig(self, start_date: datetime.date, end_date: datetime.date):
-        start_date = pd.Timestamp(start_date)
-        end_date = pd.Timestamp(end_date)
-
-        dff = self.df[self.df["time_local"].between(start_date, end_date)]
-        dff_time_sums = dff["hour"].value_counts().reindex(range(0,24), fill_value=0).reset_index().sort_values("hour")
-
-        fig = go.Figure(data=[go.Pie(values=dff_time_sums['count'],
-                                     labels=dff_time_sums['hour'],
-                                     direction="clockwise",
-                                     sort=False,
-                                     showlegend=False,
-                                     marker=dict(colors=sun),
-                                     textfont=dict(color='#000000')
-                                     )])
-
-        fig = px.bar_polar(dff_time_sums, r="count", theta=dff_time_sums["hour"] * 15,  color_discrete_sequence=sun)
-
-        # fig.update_traces(textinfo='label')
-
-        return fig
+    # def create_listen_time_fig(self, start_date: datetime.date, end_date: datetime.date):
+    #     start_date = pd.Timestamp(start_date)
+    #     end_date = pd.Timestamp(end_date)
+    #
+    #     dff = self.df[self.df["time_local"].between(start_date, end_date)]
+    #     dff_time_sums = dff["hour"].value_counts().reindex(range(0,24), fill_value=0).reset_index().sort_values("hour")
+    #
+    #     fig = go.Figure(data=[go.Pie(values=dff_time_sums['count'],
+    #                                  labels=dff_time_sums['hour'],
+    #                                  direction="clockwise",
+    #                                  sort=False,
+    #                                  showlegend=False,
+    #                                  marker=dict(colors=sun),
+    #                                  textfont=dict(color='#000000')
+    #                                  )])
+    #
+    #     fig = px.bar_polar(dff_time_sums, r="count", theta=dff_time_sums["hour"] * 15,  color_discrete_sequence=sun)
+    #
+    #     # fig.update_traces(textinfo='label')
+    #
+    #     return fig
 
     def create_new_artists_wc_fig(self, start_date: datetime.date, end_date: datetime.date):
         new_artists = get_new_artists(self.df, start_date, end_date)
@@ -143,7 +143,7 @@ def layout():
     month_end = datetime.datetime(time_now.year, time_now.month, calendar.monthrange(time_now.year, time_now.month)[1])
 
     listen_duration_fig = main_dash.create_listen_duration_fig(datetime.datetime(1900, 1, 1).date(), datetime.datetime(3000, 1, 1).date())
-    listen_time_fig = main_dash.create_listen_time_fig(datetime.datetime(1900, 1, 1).date(), datetime.datetime(3000, 1, 1).date())
+    # listen_time_fig = main_dash.create_listen_time_fig(datetime.datetime(1900, 1, 1).date(), datetime.datetime(3000, 1, 1).date())
     new_artists_wc_fig = main_dash.create_new_artists_wc_fig(month_start.date(), month_end.date())
 
     hlayout = html.Div(children=[
@@ -153,9 +153,9 @@ def layout():
             id='listen-dur',
             figure=listen_duration_fig
         ),
-        dcc.Graph(id='listen-time',
-                  figure=listen_time_fig
-        )
+        # dcc.Graph(id='listen-time',
+        #           figure=listen_time_fig
+        # )
         ]),
         html.Center(html.Img(src=new_artists_wc_fig)) if new_artists_wc_fig is not None else None
     ])

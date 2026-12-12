@@ -130,14 +130,16 @@ def standardize_clean(dff: pd.DataFrame, header_cols: dict) -> pd.DataFrame:
 def load_data():
     start_time = time.time()
     # header_cols based on filenames
+    # matching filenames
     for idx, db in enumerate(glob.glob((root_dir / "data/*.csv").as_posix())):
         file_path = Path(db)
         file_name = file_path.stem
+        file_key = [k for k in header_cols.keys() if k in file_name][0]
         print(file_path)
         if idx == 0:
-            dff = standardize_clean(pd.read_csv(file_path), header_cols=header_cols[file_name])
+            dff = standardize_clean(pd.read_csv(file_path), header_cols=header_cols[file_key])
         else:
-            dff = pd.concat((dff, standardize_clean(pd.read_csv(file_path), header_cols=header_cols[file_name])))
+            dff = pd.concat((dff, standardize_clean(pd.read_csv(file_path), header_cols=header_cols[file_key])))
     end_time = time.time()
     print(f"Data loaded in {round(end_time - start_time, 2)} s")
     print(dff.info())
@@ -153,6 +155,6 @@ def write_data(dff: pd.DataFrame):
 if __name__ == "__main__":
     dff = load_data()
     write_data(dff)
-    # dff = pd.read_csv("data/foobar2000.csv")
+    #dff = pd.read_csv("data/foobar2000.csv")
     # dff2 = pd.read_csv("data/pano_scrobbler.csv")
     #new_dff = standardize_clean(dff, header_cols["foobar2000"])
