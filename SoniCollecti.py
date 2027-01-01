@@ -36,7 +36,7 @@ class SCTabs(QtWidgets.QWidget):
         self.df = load_data()
 
         self.chart_options = ["Album", "Artist", "Track"]
-        self.tz_options = ["Local", "GMT"]
+        self.tz_options = ["GMT"]#, "Local"]
 
         # initialize tabs
         self.tabs = QtWidgets.QTabWidget()
@@ -67,6 +67,8 @@ class SCTabs(QtWidgets.QWidget):
         self.chart_layout.addWidget(self.tz_combo)
 
     def load_chart_boxes(self):
+        date_split_l = lambda dt: (dt.year, dt.month, dt.day)
+
         title_label = QtWidgets.QLabel("Chart Generator")
         generate_button = QtWidgets.QPushButton("Generate Chart")
         layout_chart_buttons = QtWidgets.QHBoxLayout(self)
@@ -78,11 +80,11 @@ class SCTabs(QtWidgets.QWidget):
 
         start_label = QtWidgets.QLabel("Start Date")
         self.chart_start_entry = QtWidgets.QDateEdit()
-        self.chart_start_entry.setDate(QtCore.QDate(self.df[f"time_{self.tz_combo.currentText().lower()}"].min()))
+        self.chart_start_entry.setDate(QtCore.QDate(*date_split_l(self.df[f"time_{self.tz_combo.currentText().lower()}"].min())))
 
         end_label = QtWidgets.QLabel("End Date")
         self.chart_end_entry = QtWidgets.QDateEdit()
-        self.chart_end_entry.setDate(QtCore.QDate(self.df[f"time_{self.tz_combo.currentText().lower()}"].max()))
+        self.chart_end_entry.setDate(QtCore.QDate(*date_split_l(self.df[f"time_{self.tz_combo.currentText().lower()}"].max())))
 
         grid_rows_label = QtWidgets.QLabel("# of Rows")
         self.grid_rows_entry = QtWidgets.QLineEdit("3")
@@ -118,10 +120,14 @@ class SCTabs(QtWidgets.QWidget):
                   date_end=pd.to_datetime(self.chart_end_entry.text()),
                   chart_type=self.chart_type_combo.currentText(),
                   grid_size=(int(self.grid_rows_entry.text()), int(self.grid_cols_entry.text())),
-                  tz=self.tz_combo.currentText())
+                  tz=self.tz_combo.currentText(),
+                  show=True,
+                  save=True)
 
 
 if __name__ == "__main__":
     app = QtWidgets.QApplication(sys.argv)
     ex = Application()
     sys.exit(app.exec())
+
+    #df = load_data()
